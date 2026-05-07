@@ -1,0 +1,64 @@
+.file-root {
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.file-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.file-back-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.file-back-btn:hover {
+  background: #f5f5f5;
+}
+
+.file-path {
+  font-size: 14px;
+  color: #555;
+  word-break: break-all;
+}
+
+.file-loading {
+  font-size: 14px;
+  color: #888;
+  margin-bottom: 12px;
+}
+
+.file-error {
+  color: #dc2626;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.file-empty {
+  color: #888;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+.file-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.file-item {
+  padding: 6px 12px;
+  font-size: 14px;
+  border-bottom: 1px solid #eee;
+  word-break: break-all;
+}

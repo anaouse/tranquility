@@ -47,4 +47,10 @@
   font-size: 14px;
   border-bottom: 1px solid #eee;
   word-break: break-all;
+  cursor: pointer;
+}
+
+.home-item:hover {
+  background: #f0f4ff;
+  color: #2563eb;
 }

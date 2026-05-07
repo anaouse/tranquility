@@ -19,6 +19,31 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 }
 
+// ListFiles checks the directory at dirPath exists, then returns a list of all
+// files (not directories) as absolute paths. Returns an error if not found.
+func (a *App) ListFiles(dirPath string) ([]string, error) {
+	info, err := os.Stat(dirPath)
+	if err != nil {
+		return nil, fmt.Errorf("directory does not exist: %s", dirPath)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("path is not a directory: %s", dirPath)
+	}
+
+	entries, err := os.ReadDir(dirPath)
+	if err != nil {
+		return nil, err
+	}
+
+	var files []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			files = append(files, filepath.Join(dirPath, e.Name()))
+		}
+	}
+	return files, nil
+}
+
 // ScanDirs checks the directory at dirPath exists, then returns a list of all
 // subdirectories (absolute paths). Returns an error if the path does not exist.
 func (a *App) ScanDirs(dirPath string) ([]string, error) {
