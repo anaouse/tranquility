@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 )
@@ -18,11 +19,15 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 }
 
-// ScanDirs checks the directory at dirPath, creates it if it doesn't exist,
-// and returns a list of all subdirectories (absolute paths).
+// ScanDirs checks the directory at dirPath exists, then returns a list of all
+// subdirectories (absolute paths). Returns an error if the path does not exist.
 func (a *App) ScanDirs(dirPath string) ([]string, error) {
-	if err := os.MkdirAll(dirPath, 0755); err != nil {
-		return nil, err
+	info, err := os.Stat(dirPath)
+	if err != nil {
+		return nil, fmt.Errorf("directory does not exist: %s", dirPath)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("path is not a directory: %s", dirPath)
 	}
 
 	entries, err := os.ReadDir(dirPath)
