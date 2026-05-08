@@ -6,6 +6,10 @@ export function CreateDir(arg1, arg2) {
   return window['go']['main']['App']['CreateDir'](arg1, arg2);
 }
 
+export function CreateFile(arg1, arg2) {
+  return window['go']['main']['App']['CreateFile'](arg1, arg2);
+}
+
 export function ListFiles(arg1) {
   return window['go']['main']['App']['ListFiles'](arg1);
 }

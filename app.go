@@ -22,7 +22,8 @@ func (a *App) startup(ctx context.Context) {
 }
 
 // ListFiles checks the directory at dirPath exists, then returns a list of all
-// files (not directories) as absolute paths. Returns an error if not found.
+// .txt files (not directories) as absolute paths, sorted by modification time
+// (newest first). Returns an error if not found.
 func (a *App) ListFiles(dirPath string) ([]string, error) {
 	info, err := os.Stat(dirPath)
 	if err != nil {
@@ -39,11 +40,64 @@ func (a *App) ListFiles(dirPath string) ([]string, error) {
 
 	var files []string
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() && strings.ToLower(filepath.Ext(e.Name())) == ".txt" {
 			files = append(files, filepath.Join(dirPath, e.Name()))
 		}
 	}
+
+	// Sort by modification time, newest first
+	sort.Slice(files, func(i, j int) bool {
+		iInfo, errI := os.Stat(files[i])
+		jInfo, errJ := os.Stat(files[j])
+		if errI != nil || errJ != nil {
+			return false
+		}
+		return iInfo.ModTime().After(jInfo.ModTime())
+	})
+
 	return files, nil
+}
+
+// CreateFile creates a new .txt file inside dirPath. If 'name' does not end
+// with .txt it is appended automatically. Returns an error if dirPath does
+// not exist, name is empty/invalid, or the file already exists.
+func (a *App) CreateFile(dirPath string, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return fmt.Errorf("name cannot be empty")
+	}
+
+	// Reject names with path separators or wildcards
+	if strings.ContainsAny(name, "/\\:*?\"<>|") {
+		return fmt.Errorf("name contains invalid characters: %s", name)
+	}
+
+	// Auto-append .txt if not already present
+	if !strings.HasSuffix(strings.ToLower(name), ".txt") {
+		name = name + ".txt"
+	}
+
+	// Parent must exist
+	info, err := os.Stat(dirPath)
+	if err != nil {
+		return fmt.Errorf("directory does not exist: %s", dirPath)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("path is not a directory: %s", dirPath)
+	}
+
+	newPath := filepath.Join(dirPath, name)
+
+	// Check if already exists
+	if _, err := os.Stat(newPath); err == nil {
+		return fmt.Errorf("a file named \"%s\" already exists", name)
+	}
+
+	f, err := os.Create(newPath)
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // ScanDirs checks the directory at dirPath exists, then returns a list of all

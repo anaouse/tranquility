@@ -3,6 +3,8 @@
 
 export function CreateDir(arg1:string,arg2:string):Promise<void>;
 
+export function CreateFile(arg1:string,arg2:string):Promise<void>;
+
 export function ListFiles(arg1:string):Promise<Array<string>>;
 
 export function ScanDirs(arg1:string):Promise<Array<string>>;

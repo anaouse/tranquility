@@ -1,9 +1,7 @@
-# add a create button in homepage
+# make the FilePage like an editing page
 
-beside the open button add a create button
-
-if the path is selected, click create button will pop up an window hint input the novel name
-
-input and confirm will create a new dir at current dir path, if name is invalid pop up an error window, if create successfully, do not pop up any window, just flush the shelf to add the created dir
-
-shelf book sorted by updated time
+- lay the FilePage full screen without fixed width and height
+- left side add a side bar show all txt file in the dir sorted by time
+- left side bar top have a panel which contain existing back button and a create button and below show the txt file
+- click create button will pop up a window like creating a new novel but this window is used for creating txt file
+- no need to implement the right side editing area now, this is the task later
