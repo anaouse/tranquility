@@ -7,4 +7,8 @@ export function CreateFile(arg1:string,arg2:string):Promise<void>;
 
 export function ListFiles(arg1:string):Promise<Array<string>>;
 
+export function ReadFile(arg1:string):Promise<string>;
+
 export function ScanDirs(arg1:string):Promise<Array<string>>;
+
+export function WriteFile(arg1:string,arg2:string):Promise<void>;

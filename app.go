@@ -137,6 +137,45 @@ func (a *App) ScanDirs(dirPath string) ([]string, error) {
 	return dirs, nil
 }
 
+// ReadFile reads the entire content of the file at filePath and returns it as a
+// string. Only .txt files are allowed.
+func (a *App) ReadFile(filePath string) (string, error) {
+	if strings.ToLower(filepath.Ext(filePath)) != ".txt" {
+		return "", fmt.Errorf("only .txt files can be read")
+	}
+
+	info, err := os.Stat(filePath)
+	if err != nil {
+		return "", fmt.Errorf("file does not exist: %s", filePath)
+	}
+	if info.IsDir() {
+		return "", fmt.Errorf("path is a directory, not a file: %s", filePath)
+	}
+
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
+}
+
+// WriteFile writes content to the .txt file at filePath. Only .txt files are allowed.
+func (a *App) WriteFile(filePath string, content string) error {
+	if strings.ToLower(filepath.Ext(filePath)) != ".txt" {
+		return fmt.Errorf("only .txt files can be written")
+	}
+
+	info, err := os.Stat(filePath)
+	if err != nil {
+		return fmt.Errorf("file does not exist: %s", filePath)
+	}
+	if info.IsDir() {
+		return fmt.Errorf("path is a directory, not a file: %s", filePath)
+	}
+
+	return os.WriteFile(filePath, []byte(content), 0644)
+}
+
 // CreateDir creates a new subdirectory named 'name' inside parentPath.
 // Returns an error if parentPath does not exist, name is empty, name
 // contains invalid characters, or the directory already exists.

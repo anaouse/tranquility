@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { ListFiles, CreateFile } from "../../wailsjs/go/main/App";
+import { ListFiles, CreateFile, ReadFile } from "../../wailsjs/go/main/App";
 import CreateDialog from "../components/CreateDialog";
+import EditArea from "../components/EditArea";
 import "../styles/file.css";
 
 interface Props {
@@ -21,6 +22,9 @@ export default function FilePage({ dirPath, onBack }: Props) {
   const [loading, setLoading] = useState(true);
 
   const [showCreate, setShowCreate] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const [fileContent, setFileContent] = useState("");
+  const [loadingContent, setLoadingContent] = useState(false);
 
   function loadFiles() {
     setLoading(true);
@@ -46,6 +50,20 @@ export default function FilePage({ dirPath, onBack }: Props) {
 
   function handleCreate() {
     setShowCreate(true);
+  }
+
+  function handleFileClick(filePath: string) {
+    setSelectedFile(filePath);
+    setLoadingContent(true);
+    ReadFile(filePath)
+      .then((content) => {
+        setFileContent(content ?? "");
+      })
+      .catch((e: any) => {
+        setFileContent("");
+        setError(e?.message ?? String(e));
+      })
+      .finally(() => setLoadingContent(false));
   }
 
   async function confirmCreate(name: string) {
@@ -83,15 +101,26 @@ export default function FilePage({ dirPath, onBack }: Props) {
           )}
 
           {files.map((f) => (
-            <div key={f} className="file-sb-item" title={f}>
+            <div
+              key={f}
+              className={`file-sb-item${selectedFile === f ? " file-sb-item--active" : ""}`}
+              title={f}
+              onClick={() => handleFileClick(f)}
+            >
               {basename(f)}
             </div>
           ))}
         </div>
       </div>
 
-      {/* ── Right area (editing — TBD) ────────── */}
-      <div className="file-main" />
+      {/* ── Right area ────────────────────────── */}
+      <div className="file-main">
+        {loadingContent ? (
+          <div className="file-loading">Loading…</div>
+        ) : (
+          <EditArea filePath={selectedFile} content={fileContent} />
+        )}
+      </div>
 
       <CreateDialog
         visible={showCreate}

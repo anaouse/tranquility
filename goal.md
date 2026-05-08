@@ -1,5 +1,6 @@
-# make the input and confirm window become a component
+# make the FilePage right side really can used to edit
 
-- FilePage and HomePage have a create button, click the button will pop up a window to hint input name to create dir or txt
-- now extract the pop up window to a component to frontend/src/components/CreateDialog.tsx and make the corresponding  CreateDialog.css and reuse it in FilePage and HomePage make the file.css and home.css more cleaner
--
+- create a new component EditArea.tsx
+- I click FilePage's left side bar txt, it read and pass content to a new EditArea component and show it in the right side editing area
+- I can edit text in the right side EditArea
+- use debounce write back disk strategy, if user keyboard start typing and stop after 2 seconds, write the content back to disk txt file

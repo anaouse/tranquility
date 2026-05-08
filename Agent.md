@@ -19,7 +19,11 @@ tranquility/
 │       │   └── FilePage.tsx
 │       ├── components/     # Shared reusable components
 │       │   ├── CreateDialog.tsx  # Reusable name-input modal dialog
-│       │   └── CreateDialog.css
+│       │   ├── CreateDialog.css
+│       │   ├── PopupDialog.tsx   # Simple message popup with OK button
+│       │   ├── PopupDialog.css
+│       │   ├── EditArea.tsx      # Text editing area with debounced save
+│       │   └── EditArea.css
 │       ├── styles/         # CSS files
 │       │   ├── root.css    # Global color theme (CSS custom properties)
 │       │   ├── home.css    # HomePage styles (bookshelf grid)
@@ -47,7 +51,9 @@ tranquility/
 | Open a subdirectory to view its .txt files | `ListFiles(path)` | `FilePage` |
 | Left sidebar lists .txt files sorted by mod time | — | `FilePage` |
 | Create a new .txt file via `CreateDialog` (auto-appends .txt) | `CreateFile(dirPath, name)` | `FilePage` |
-| Right area reserved for future editing | — | `FilePage` |
+| Click a .txt file in sidebar → read content into `EditArea` | `ReadFile(filePath)` | `FilePage` |
+| Edit text in `EditArea`, auto-saves after 2s idle (debounce) | `WriteFile(filePath, content)` | `FilePage` |
+| Save errors shown as `PopupDialog`; successful saves are silent | — | `FilePage` |
 
 ## Go methods reference
 
@@ -57,12 +63,16 @@ tranquility/
 | `CreateDir` | `(parentPath string, name string) error` | Creates a subdirectory; validates name, rejects duplicates |
 | `ListFiles` | `(dirPath string) ([]string, error)` | Returns .txt files, sorted by modification time (newest first) |
 | `CreateFile` | `(dirPath string, name string) error` | Creates a .txt file (auto-appends .txt); validates name, rejects duplicates |
+| `ReadFile` | `(filePath string) (string, error)` | Reads entire content of a .txt file; validates extension and existence |
+| `WriteFile` | `(filePath string, content string) error` | Writes content to a .txt file; validates extension and existence |
 
 ## Shared components
 
 | Component | Props | Description |
 |---|---|---|
 | `CreateDialog` | `visible`, `title`, `placeholder`, `onConfirm(name)`, `onCancel()` | Modal with name input, validation, Enter/Escape keys, click-outside-to-close. Self-contained error state. Used by both HomePage and FilePage. |
+| `PopupDialog` | `visible`, `title`, `message`, `onClose()` | Simple modal showing a title + message with an OK button. Click-outside-to-close. No input. |
+| `EditArea` | `filePath`, `content` | Full-height `<textarea>` for editing .txt file content. Syncs `content` when `filePath` changes. Debounces `WriteFile` calls — saves 2s after the user stops typing. Shows `PopupDialog` on save error; silent on success. If `filePath` is `null`, shows a placeholder prompt. |
 
 ## Dev commands
 

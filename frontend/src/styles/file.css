@@ -112,10 +112,18 @@
   background: var(--color-accent-light);
 }
 
-/* ── Right area (editing — TBD) ──────────────── */
+.file-sb-item--active {
+  background: var(--color-accent-light);
+  font-weight: 600;
+}
+
+/* ── Right area ──────────────────────────────── */
 
 .file-main {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   background: var(--color-page-bg);
 }
+
 
