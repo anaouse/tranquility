@@ -1,6 +1,6 @@
 # Project: tranquility
 
-A Wails v2 desktop app (Go backend + React/TypeScript frontend).
+A Wails v2 desktop app (Go backend + React/TypeScript frontend), this is the writing app for me which pursuit the feeling of tranquility, focus on writing only
 
 ## Directory structure
 
@@ -42,5 +42,4 @@ tranquility/
 
 ## Dev commands
 
-- `wails dev` — start in hot-reload dev mode
-- `wails build` — build production binary
+- `wails build` — build production binary, after finishing the task, always run this command to ensure the code can be compiled
