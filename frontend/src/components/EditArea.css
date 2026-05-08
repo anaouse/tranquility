@@ -30,6 +30,18 @@
   user-select: none;
 }
 
+.edit-panel-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.edit-filename {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
 .edit-word-count {
   font-size: 13px;
   color: var(--color-text-muted);

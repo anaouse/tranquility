@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ListFiles, CreateFile, ReadFile } from "../../wailsjs/go/main/App";
 import CreateDialog from "../components/CreateDialog";
-import EditArea from "../components/EditArea";
+import EditArea, { type EditAreaHandle } from "../components/EditArea";
 import "../styles/file.css";
 
 interface Props {
@@ -45,6 +45,45 @@ export default function FilePage({
 
   const mainRef = useRef<HTMLDivElement>(null);
   const initDone = useRef(false);
+  const editAreaRefs = useRef<Map<string, EditAreaHandle>>(new Map());
+  const focusedIndexRef = useRef<number>(-1);
+
+  // ── Alt+Arrow pane switching ───────────────────────────────────────────
+
+  const switchPane = useCallback(
+    (dir: 1 | -1) => {
+      if (openFiles.length <= 1) return;
+      const current = focusedIndexRef.current;
+      const next =
+        current < 0
+          ? dir === 1
+            ? 0
+            : openFiles.length - 1
+          : (current + dir + openFiles.length) % openFiles.length;
+      focusedIndexRef.current = next;
+      const fp = openFiles[next]?.filePath;
+      if (fp) {
+        const handle = editAreaRefs.current.get(fp);
+        handle?.focusAtCursor();
+      }
+    },
+    [openFiles],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || openFiles.length <= 1) return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        switchPane(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        switchPane(1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [switchPane, openFiles.length]);
 
   // ── File list ─────────────────────────────────────────────────────────────
 
@@ -282,9 +321,16 @@ export default function FilePage({
               )}
             >
               <EditArea
+                ref={(el) => {
+                  if (el) editAreaRefs.current.set(f.filePath, el);
+                  else editAreaRefs.current.delete(f.filePath);
+                }}
                 filePath={f.filePath}
                 content={f.content}
                 onClose={() => closeFile(f.filePath)}
+                onFocus={() => {
+                  focusedIndexRef.current = i;
+                }}
               />
             </div>
           ))

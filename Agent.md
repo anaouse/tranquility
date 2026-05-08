@@ -63,6 +63,11 @@ tranquility/
 | Click/drag already-open file → no-op (no duplicate panes) | — | `FilePage` |
 | Drop indicator: 3px accent bar between panes during drag-over | — | `FilePage` |
 | Sidebar highlights all currently open files (multi-select active state) | — | `FilePage` |
+| Collapsible sidebar: `<` button hides sidebar to 44px strip with `>` to expand | — | `FilePage` |
+| Config persistence: full app state saved to `config.json` beside exe | `SaveFullConfig` / `LoadFullConfig` | `App.tsx` |
+| Session restore: on startup, auto-fills path, scans dirs, restores last page + layout | `LoadFullConfig` / `ScanDirs` | `App.tsx` |
+| Per-novel layout persisted: open .txt files (left-to-right order) recorded per novel | `SaveFullConfig` / `LoadFullConfig` | `App.tsx` |
+| Restored layout gracefully skips .txt files that no longer exist | `ReadFile` | `FilePage` |
 
 ## Go methods reference
 
@@ -74,6 +79,8 @@ tranquility/
 | `CreateFile` | `(dirPath string, name string) error` | Creates a .txt file (auto-appends .txt); validates name, rejects duplicates |
 | `ReadFile` | `(filePath string) (string, error)` | Reads entire content of a .txt file; validates extension and existence |
 | `WriteFile` | `(filePath string, content string) error` | Writes content to a .txt file; validates extension and existence |
+| `SaveFullConfig` | `(cfg Config) error` | Writes full app state (`dirPath`, `activePage`, `activeNovel`, `sidebarOpen`, `novelLayouts`) to `config.json` beside the executable |
+| `LoadFullConfig` | `() Config` | Reads full app state from `config.json` beside the executable; returns empty Config if file doesn't exist |
 
 ## FilePage data model
 
@@ -89,9 +96,16 @@ interface OpenFile {
 Key state variables:
 - `openFiles` — array of currently open panes (order = left-to-right layout)
 - `dragFile` — which sidebar item is being dragged (null when idle)
-- `dragOverMain` — whether a drag is hovering over the right area
 - `dropIndex` — prospective insertion index during drag-over (null when idle, used for indicator bar)
-- `mainRef` — React ref on the `.file-main` div, used by `determineDropIndex()` to measure pane bounding rects
+- `mainRef` — React ref on the `.file-main` div, used by `getDropIndex()` to measure pane bounding rects
+
+**Props** (passed from `App.tsx` — sidebar and layout are externally controlled for persistence):
+- `sidebarOpen: boolean` — controlled sidebar visibility (toggled via `onSidebarToggle`)
+- `initialOpenFiles: string[]` — ordered list of file paths to restore on mount (from saved session)
+- `onSidebarToggle(open: boolean)` — called when sidebar is collapsed/expanded; App.tsx persists immediately
+- `onLayoutChange(filePaths: string[])` — called whenever `openFiles` array changes; App.tsx persists per-novel layout
+
+**Session restore**: on mount, reads `initialOpenFiles` sequentially via `ReadFile`. Files that no longer exist are silently skipped. An `initDone` ref ensures this only runs once.
 
 **Open logic**:
 - `openFile(path)` — used for **click**. If file not open → replace index 0 (leftmost); if no panes → add as only pane.
@@ -99,8 +113,8 @@ Key state variables:
 - `closeFile(path)` — used for **✕ close**. Filters file out of `openFiles`; remaining panes flex-grow to fill space.
 - Both `openFile` and `openFileAt` early-return if the file is already in `openFiles` (no duplicates).
 
-**Drop positioning** (`determineDropIndex(clientX)`):
-1. Query all `.file-edit-wrapper` DOM elements inside `mainRef`
+**Drop positioning** (`getDropIndex(clientX)`):
+1. Query all `.edit-pane` DOM elements inside `mainRef`
 2. For each wrapper, compute its horizontal midpoint (`left + width/2`)
 3. If `clientX < midpoint` → return that index (insert before this pane)
 4. If past all panes → return `wrappers.length` (append at end)
@@ -113,6 +127,39 @@ Key state variables:
 | `CreateDialog` | `visible`, `title`, `placeholder`, `onConfirm(name)`, `onCancel()` | Modal with name input, validation, Enter/Escape keys, click-outside-to-close. Self-contained error state. Used by both HomePage and FilePage. |
 | `PopupDialog` | `visible`, `title`, `message`, `onClose()` | Simple modal showing a title + message with an OK button. Click-outside-to-close. No input. |
 | `EditArea` | `filePath`, `content`, `onClose()` | Full-height `<textarea>` for editing .txt file content. Syncs `content` when `filePath` changes. Debounces `WriteFile` calls — saves 2s after the user stops typing. Shows `PopupDialog` on save error; silent on success. If `filePath` is `null`, shows a placeholder prompt. Top panel displays live word count using `Intl.Segmenter` (with whitespace fallback) and a ✕ close button that immediately saves then calls `onClose`. Each instance is self-contained — parent renders multiple `<EditArea>` components side by side inside `.file-edit-wrapper` flex containers. |
+
+## Config persistence
+
+The app saves its full state to `config.json` in the same directory as the executable on every meaningful action (path scanned, page navigation, sidebar toggle, file open/close). On startup, the config is loaded and the previous session is restored.
+
+**Go `Config` struct**:
+```go
+type Config struct {
+    DirPath      string              `json:"dirPath"`      // last-scanned bookshelf root
+    ActivePage   string              `json:"activePage"`   // "home" or "file"
+    ActiveNovel  string              `json:"activeNovel"`  // dirPath of currently open novel
+    SidebarOpen  bool                `json:"sidebarOpen"`  // FilePage sidebar visibility
+    NovelLayouts map[string][]string `json:"novelLayouts"` // per-novel ordered list of open .txt files
+}
+```
+
+**When config is saved**:
+- HomePage: after a successful `ScanDirs` (via `onPathScanned` callback → App.tsx)
+- Navigation: `goToNovel()` and `goHome()` in App.tsx persist before changing page
+- FilePage: `onSidebarToggle` and `onLayoutChange` callbacks trigger immediate persist
+
+**When config is loaded** (startup `useEffect` in App.tsx):
+1. `LoadFullConfig()` → if `dirPath` is empty, start fresh
+2. Set `dirPath`, `sidebarOpen`, `novelLayouts` from config
+3. `ScanDirs(dirPath)` to populate bookshelf (silently catches stale paths)
+4. If `activePage === "file"` and `activeNovel` exists, navigate to FilePage with `initialOpenFiles` from `novelLayouts[activeNovel]`
+
+## Sidebar collapsed state
+
+FilePage sidebar can be collapsed to a 44px strip via the `<` button (aligned: `← | New | <`). When collapsed, only a `>` button is visible to expand. The back button text is shortened to `←`. CSS classes:
+- `.file-sidebar--collapsed` — narrow (44px), centered expand button
+- `.file-toggle-btn` — toggle button styling (matches back button border)
+- `.file-toggle-btn--expand` — 32×32 square button for the `>` symbol
 
 ## Dev commands
 
