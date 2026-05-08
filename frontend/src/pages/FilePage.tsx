@@ -7,6 +7,10 @@ import "../styles/file.css";
 interface Props {
   dirPath: string;
   onBack: () => void;
+  sidebarOpen: boolean;
+  initialOpenFiles: string[];
+  onSidebarToggle: (open: boolean) => void;
+  onLayoutChange: (filePaths: string[]) => void;
 }
 
 interface OpenFile {
@@ -20,7 +24,14 @@ function basename(p: string): string {
   return i === -1 ? clean : clean.slice(i + 1);
 }
 
-export default function FilePage({ dirPath, onBack }: Props) {
+export default function FilePage({
+  dirPath,
+  onBack,
+  sidebarOpen,
+  initialOpenFiles,
+  onSidebarToggle,
+  onLayoutChange,
+}: Props) {
   const [files, setFiles] = useState<string[]>([]);
   const [openFiles, setOpenFiles] = useState<OpenFile[]>([]);
   const [dragFile, setDragFile] = useState<string | null>(null);
@@ -33,6 +44,7 @@ export default function FilePage({ dirPath, onBack }: Props) {
   const [error, setError] = useState("");
 
   const mainRef = useRef<HTMLDivElement>(null);
+  const initDone = useRef(false);
 
   // ── File list ─────────────────────────────────────────────────────────────
 
@@ -54,6 +66,39 @@ export default function FilePage({ dirPath, onBack }: Props) {
   useEffect(() => {
     loadFiles();
   }, [loadFiles]);
+
+  // ── Open initial files on mount (restore previous session layout) ────────
+
+  useEffect(() => {
+    if (initDone.current || initialOpenFiles.length === 0) return;
+    initDone.current = true;
+
+    (async () => {
+      const toOpen: OpenFile[] = [];
+      for (const fp of initialOpenFiles) {
+        try {
+          const content = (await ReadFile(fp)) ?? "";
+          toOpen.push({ filePath: fp, content });
+        } catch {
+          // File no longer exists — skip gracefully
+        }
+      }
+      if (toOpen.length > 0) {
+        setOpenFiles(toOpen);
+      }
+    })();
+  }, [initialOpenFiles]);
+
+  // ── Report layout changes upward ─────────────────────────────────────────
+
+  const prevLayoutRef = useRef<string>("");
+  useEffect(() => {
+    const key = openFiles.map((f) => f.filePath).join("|");
+    if (key !== prevLayoutRef.current) {
+      prevLayoutRef.current = key;
+      onLayoutChange(openFiles.map((f) => f.filePath));
+    }
+  }, [openFiles, onLayoutChange]);
 
   // ── Open / close helpers ──────────────────────────────────────────────────
 
@@ -148,53 +193,72 @@ export default function FilePage({ dirPath, onBack }: Props) {
   return (
     <div className="file-root">
       {/* ── Sidebar ──────────────────────────────────── */}
-      <aside className="file-sidebar">
-        <div className="file-sidebar-top">
-          <button className="file-back-btn" onClick={onBack}>
-            ← Back
-          </button>
-          <button
-            className="file-create-btn"
-            onClick={() => setShowCreate(true)}
-          >
-            New
-          </button>
-        </div>
-
-        <div className="file-sb-path">{basename(dirPath)}</div>
-
-        <div className="file-sb-list">
-          {status === "loading" && <p className="file-status">Loading…</p>}
-          {status === "error" && (
-            <p className="file-status file-status--error">{error}</p>
-          )}
-          {status === "empty" && (
-            <p className="file-status">No .txt files here.</p>
-          )}
-
-          {files.map((f) => (
-            <div
-              key={f}
-              title={f}
-              draggable
-              className={cx(
-                "file-sb-item",
-                isOpen(f) && "file-sb-item--active",
-                dragFile === f && "file-sb-item--dragging",
-              )}
-              onClick={() => openFile(f)}
-              onDragStart={(e) => {
-                setDragFile(f);
-                e.dataTransfer.effectAllowed = "move";
-                e.dataTransfer.setData("text/plain", f);
-              }}
-              onDragEnd={() => setDragFile(null)}
+      {sidebarOpen ? (
+        <aside className="file-sidebar">
+          <div className="file-sidebar-top">
+            <button className="file-back-btn" onClick={onBack}>
+              ←
+            </button>
+            <button
+              className="file-create-btn"
+              onClick={() => setShowCreate(true)}
             >
-              {basename(f)}
-            </div>
-          ))}
-        </div>
-      </aside>
+              New
+            </button>
+            <button
+              className="file-toggle-btn"
+              onClick={() => onSidebarToggle(false)}
+              title="Hide sidebar"
+            >
+              &lt;
+            </button>
+          </div>
+
+          <div className="file-sb-path">{basename(dirPath)}</div>
+
+          <div className="file-sb-list">
+            {status === "loading" && <p className="file-status">Loading…</p>}
+            {status === "error" && (
+              <p className="file-status file-status--error">{error}</p>
+            )}
+            {status === "empty" && (
+              <p className="file-status">No .txt files here.</p>
+            )}
+
+            {files.map((f) => (
+              <div
+                key={f}
+                title={f}
+                draggable
+                className={cx(
+                  "file-sb-item",
+                  isOpen(f) && "file-sb-item--active",
+                  dragFile === f && "file-sb-item--dragging",
+                )}
+                onClick={() => openFile(f)}
+                onDragStart={(e) => {
+                  setDragFile(f);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", f);
+                }}
+                onDragEnd={() => setDragFile(null)}
+              >
+                {basename(f)}
+              </div>
+            ))}
+          </div>
+        </aside>
+      ) : (
+        <aside className="file-sidebar file-sidebar--collapsed">
+          <button
+            className="file-toggle-btn file-toggle-btn--expand"
+            onClick={() => onSidebarToggle(true)}
+            title="Show sidebar"
+          >
+            &gt;
+          </button>
+        </aside>
+      )}
 
       {/* ── Main edit area ───────────────────────────── */}
       <main

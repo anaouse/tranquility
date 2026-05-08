@@ -2,12 +2,66 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 )
+
+type Config struct {
+	DirPath      string              `json:"dirPath"`
+	ActivePage   string              `json:"activePage"`
+	ActiveNovel  string              `json:"activeNovel"`
+	SidebarOpen  bool                `json:"sidebarOpen"`
+	NovelLayouts map[string][]string `json:"novelLayouts"`
+}
+
+func configPath() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(exe), "config.json"), nil
+}
+
+// SaveFullConfig writes the full application state to config.json beside the executable.
+func (a *App) SaveFullConfig(cfg Config) error {
+	cfgPath, err := configPath()
+	if err != nil {
+		return err
+	}
+	if cfg.NovelLayouts == nil {
+		cfg.NovelLayouts = make(map[string][]string)
+	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(cfgPath, data, 0644)
+}
+
+// LoadFullConfig reads config.json beside the executable and returns the full
+// application state. Returns an empty Config if the file does not exist.
+func (a *App) LoadFullConfig() Config {
+	cfgPath, err := configPath()
+	if err != nil {
+		return Config{}
+	}
+	data, err := os.ReadFile(cfgPath)
+	if err != nil {
+		return Config{}
+	}
+	var cfg Config
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return Config{}
+	}
+	if cfg.NovelLayouts == nil {
+		cfg.NovelLayouts = make(map[string][]string)
+	}
+	return cfg
+}
 
 type App struct {
 	ctx context.Context

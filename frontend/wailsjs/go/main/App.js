@@ -14,8 +14,16 @@ export function ListFiles(arg1) {
   return window['go']['main']['App']['ListFiles'](arg1);
 }
 
+export function LoadFullConfig() {
+  return window['go']['main']['App']['LoadFullConfig']();
+}
+
 export function ReadFile(arg1) {
   return window['go']['main']['App']['ReadFile'](arg1);
+}
+
+export function SaveFullConfig(arg1) {
+  return window['go']['main']['App']['SaveFullConfig'](arg1);
 }
 
 export function ScanDirs(arg1) {

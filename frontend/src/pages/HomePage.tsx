@@ -11,6 +11,7 @@ interface Props {
   onDirsChange: (v: string[]) => void;
   onErrorChange: (v: string) => void;
   onDirClick: (dirPath: string) => void;
+  onPathScanned: (path: string) => void;
 }
 
 function basename(p: string): string {
@@ -27,6 +28,7 @@ export default function HomePage({
   onDirsChange,
   onErrorChange,
   onDirClick,
+  onPathScanned,
 }: Props) {
   const [showCreate, setShowCreate] = useState(false);
 
@@ -40,6 +42,8 @@ export default function HomePage({
     try {
       const results = await ScanDirs(dirPath.trim());
       onDirsChange(results);
+      // Persist the valid path
+      onPathScanned(dirPath.trim());
       if (results.length === 0) {
         onErrorChange("Directory exists but contains no subdirectories.");
       }

@@ -35,7 +35,6 @@
 }
 
 .file-back-btn {
-    flex: 1;
     border: 2px solid var(--color-border);
     background: var(--color-page-bg);
     color: var(--color-text-primary);
@@ -45,6 +44,7 @@
 }
 
 .file-create-btn {
+    flex: 1;
     font-weight: 600;
     border: none;
     background: var(--color-accent);
@@ -53,6 +53,22 @@
 }
 .file-create-btn:hover {
     background: var(--color-accent-hover);
+}
+
+.file-toggle-btn {
+    padding: 6px 10px;
+    font-size: 14px;
+    font-family: inherit;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    border: 2px solid var(--color-border);
+    background: var(--color-page-bg);
+    color: var(--color-text-primary);
+    transition: background 0.2s;
+}
+.file-toggle-btn:hover {
+    background: var(--color-card-hover);
 }
 
 .file-sb-path {
@@ -155,6 +171,27 @@
     background: var(--color-accent);
     z-index: 10;
     pointer-events: none;
+}
+
+/* ── Collapsed sidebar ───────────────────────────────────────────────────── */
+.file-sidebar--collapsed {
+    width: 44px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 20px;
+    background: var(--color-card-bg);
+    border-right: 3px solid var(--color-shelf-wood);
+}
+
+.file-toggle-btn--expand {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 /* ── Drop indicator (trailing / after-last) ───────────────────────────────── */
