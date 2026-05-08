@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ListFiles, CreateFile, ReadFile } from "../../wailsjs/go/main/App";
 import CreateDialog from "../components/CreateDialog";
 import EditArea from "../components/EditArea";
@@ -7,6 +7,11 @@ import "../styles/file.css";
 interface Props {
   dirPath: string;
   onBack: () => void;
+}
+
+interface OpenFile {
+  filePath: string;
+  content: string;
 }
 
 function basename(p: string): string {
@@ -22,11 +27,11 @@ export default function FilePage({ dirPath, onBack }: Props) {
   const [loading, setLoading] = useState(true);
 
   const [showCreate, setShowCreate] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<string | null>(null);
-  const [fileContent, setFileContent] = useState("");
-  const [loadingContent, setLoadingContent] = useState(false);
+  const [openFiles, setOpenFiles] = useState<OpenFile[]>([]);
   const [dragFile, setDragFile] = useState<string | null>(null);
   const [dragOverMain, setDragOverMain] = useState(false);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
 
   function loadFiles() {
     setLoading(true);
@@ -54,18 +59,47 @@ export default function FilePage({ dirPath, onBack }: Props) {
     setShowCreate(true);
   }
 
+  // ── Open / close files ────────────────────
+
+  /** Click a file: if not open, replace the leftmost. If already open, do nothing. */
   function openFile(filePath: string) {
-    setSelectedFile(filePath);
-    setLoadingContent(true);
+    if (openFiles.some((f) => f.filePath === filePath)) return;
+
     ReadFile(filePath)
       .then((content) => {
-        setFileContent(content ?? "");
+        setOpenFiles((prev) => {
+          const newFile: OpenFile = { filePath, content: content ?? "" };
+          if (prev.length === 0) return [newFile];
+          const copy = [...prev];
+          copy[0] = newFile;
+          return copy;
+        });
       })
       .catch((e: any) => {
-        setFileContent("");
         setError(e?.message ?? String(e));
+      });
+  }
+
+  /** Drop a file at a specific index. If already open, do nothing. */
+  function openFileAt(filePath: string, index: number) {
+    if (openFiles.some((f) => f.filePath === filePath)) return;
+
+    ReadFile(filePath)
+      .then((content) => {
+        setOpenFiles((prev) => {
+          const newFile: OpenFile = { filePath, content: content ?? "" };
+          const copy = [...prev];
+          copy.splice(index, 0, newFile);
+          return copy;
+        });
       })
-      .finally(() => setLoadingContent(false));
+      .catch((e: any) => {
+        setError(e?.message ?? String(e));
+      });
+  }
+
+  function closeFile(filePath: string) {
+    setOpenFiles((prev) => prev.filter((f) => f.filePath !== filePath));
   }
 
   function handleFileClick(filePath: string) {
@@ -84,11 +118,6 @@ export default function FilePage({ dirPath, onBack }: Props) {
     setDragFile(null);
   }
 
-  function handleDragOver(e: React.DragEvent) {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-  }
-
   function handleDragEnter(e: React.DragEvent) {
     e.preventDefault();
     setDragOverMain(true);
@@ -98,15 +127,38 @@ export default function FilePage({ dirPath, onBack }: Props) {
     // Only reset when leaving the drop zone entirely (not entering a child)
     if ((e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) return;
     setDragOverMain(false);
+    setDropIndex(null);
+  }
+
+  /** Determine insertion index from mouse X relative to EditArea wrappers. */
+  function determineDropIndex(clientX: number): number {
+    const mainEl = mainRef.current;
+    if (!mainEl) return openFiles.length;
+    const wrappers = mainEl.querySelectorAll(".file-edit-wrapper");
+    if (wrappers.length === 0) return 0;
+    for (let i = 0; i < wrappers.length; i++) {
+      const rect = wrappers[i].getBoundingClientRect();
+      const midX = rect.left + rect.width / 2;
+      if (clientX < midX) return i;
+    }
+    return wrappers.length;
+  }
+
+  function handleDragOverMain(e: React.DragEvent) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDropIndex(determineDropIndex(e.clientX));
   }
 
   function handleDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragOverMain(false);
     setDragFile(null);
+    setDropIndex(null);
     const filePath = e.dataTransfer.getData("text/plain");
     if (filePath) {
-      openFile(filePath);
+      const idx = determineDropIndex(e.clientX);
+      openFileAt(filePath, idx);
     }
   }
 
@@ -147,7 +199,7 @@ export default function FilePage({ dirPath, onBack }: Props) {
           {files.map((f) => (
             <div
               key={f}
-              className={`file-sb-item${selectedFile === f ? " file-sb-item--active" : ""}${dragFile === f ? " file-sb-item--dragging" : ""}`}
+              className={`file-sb-item${openFiles.some((of) => of.filePath === f) ? " file-sb-item--active" : ""}${dragFile === f ? " file-sb-item--dragging" : ""}`}
               title={f}
               draggable
               onClick={() => handleFileClick(f)}
@@ -162,23 +214,36 @@ export default function FilePage({ dirPath, onBack }: Props) {
 
       {/* ── Right area ────────────────────────── */}
       <div
+        ref={mainRef}
         className={`file-main${dragOverMain ? " file-main--drag-over" : ""}`}
-        onDragOver={handleDragOver}
+        onDragOver={handleDragOverMain}
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        {loadingContent ? (
-          <div className="file-loading">Loading…</div>
+        {openFiles.length === 0 ? (
+          <div className="file-main-placeholder">
+            Select or drag a file from the sidebar to start editing.
+          </div>
         ) : (
-          <EditArea
-            filePath={selectedFile}
-            content={fileContent}
-            onClose={() => {
-              setSelectedFile(null);
-              setFileContent("");
-            }}
-          />
+          <>
+            {openFiles.map((f, i) => (
+              <div
+                key={f.filePath}
+                className={`file-edit-wrapper${dropIndex === i ? " file-edit-wrapper--drop-before" : ""}`}
+              >
+                {dropIndex === i && <div className="file-drop-indicator" />}
+                <EditArea
+                  filePath={f.filePath}
+                  content={f.content}
+                  onClose={() => closeFile(f.filePath)}
+                />
+              </div>
+            ))}
+            {dropIndex === openFiles.length && openFiles.length > 0 && (
+              <div className="file-drop-indicator file-drop-indicator--end" />
+            )}
+          </>
         )}
       </div>
 
