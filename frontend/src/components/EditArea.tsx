@@ -6,14 +6,16 @@ import "./EditArea.css";
 interface Props {
   filePath: string | null;
   content: string;
+  onClose: () => void;
 }
 
 const DEBOUNCE_MS = 2000;
 
-export default function EditArea({ filePath, content }: Props) {
+export default function EditArea({ filePath, content, onClose }: Props) {
   const [text, setText] = useState(content);
   const [showError, setShowError] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [saving, setSaving] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentFilePathRef = useRef<string | null>(null);
 
@@ -24,6 +26,22 @@ export default function EditArea({ filePath, content }: Props) {
     setErrorMsg("");
     currentFilePathRef.current = filePath;
   }, [filePath, content]);
+
+  // const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const wordCount = (() => {
+    const t = text.trim();
+    if (!t) return 0;
+    if (typeof Intl?.Segmenter === "undefined") {
+      // Fallback for environments without Intl.Segmenter
+      return t.split(/\s+/).length;
+    }
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
+    let count = 0;
+    for (const seg of segmenter.segment(t)) {
+      if (seg.isWordLike) count++;
+    }
+    return count;
+  })();
 
   const writeBack = useCallback(async (fp: string, t: string) => {
     try {
@@ -50,6 +68,28 @@ export default function EditArea({ filePath, content }: Props) {
     }
   };
 
+  const handleClose = async () => {
+    const fp = currentFilePathRef.current;
+    if (fp) {
+      // Cancel any pending debounced save
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setSaving(true);
+      try {
+        await WriteFile(fp, text);
+      } catch (e: any) {
+        setErrorMsg(e?.message ?? String(e));
+        setShowError(true);
+        setSaving(false);
+        return;
+      }
+      setSaving(false);
+    }
+    onClose();
+  };
+
   // Cleanup timer on unmount
   useEffect(() => {
     return () => {
@@ -71,6 +111,19 @@ export default function EditArea({ filePath, content }: Props) {
 
   return (
     <div className="edit-area">
+      <div className="edit-panel">
+        <span className="edit-word-count">
+          {wordCount} {wordCount === 1 ? "word" : "words"}
+        </span>
+        <button
+          className="edit-close-btn"
+          onClick={handleClose}
+          disabled={saving}
+          title="Save & close"
+        >
+          {saving ? "…" : "✕"}
+        </button>
+      </div>
       <textarea
         className="edit-textarea"
         value={text}

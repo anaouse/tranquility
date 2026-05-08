@@ -105,7 +105,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: background 0.15s;
+  transition: background 0.15s, opacity 0.15s, transform 0.15s;
+  user-select: none;
 }
 
 .file-sb-item:hover {
@@ -117,6 +118,11 @@
   font-weight: 600;
 }
 
+.file-sb-item--dragging {
+  opacity: 0.4;
+  cursor: grabbing;
+}
+
 /* ── Right area ──────────────────────────────── */
 
 .file-main {
@@ -124,6 +130,12 @@
   display: flex;
   flex-direction: column;
   background: var(--color-page-bg);
+  transition: box-shadow 0.2s, background 0.2s;
+}
+
+.file-main--drag-over {
+  background: var(--color-card-hover);
+  box-shadow: inset 0 0 0 3px var(--color-accent);
 }
 
 

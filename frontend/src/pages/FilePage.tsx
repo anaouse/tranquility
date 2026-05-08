@@ -25,6 +25,8 @@ export default function FilePage({ dirPath, onBack }: Props) {
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [fileContent, setFileContent] = useState("");
   const [loadingContent, setLoadingContent] = useState(false);
+  const [dragFile, setDragFile] = useState<string | null>(null);
+  const [dragOverMain, setDragOverMain] = useState(false);
 
   function loadFiles() {
     setLoading(true);
@@ -52,7 +54,7 @@ export default function FilePage({ dirPath, onBack }: Props) {
     setShowCreate(true);
   }
 
-  function handleFileClick(filePath: string) {
+  function openFile(filePath: string) {
     setSelectedFile(filePath);
     setLoadingContent(true);
     ReadFile(filePath)
@@ -64,6 +66,48 @@ export default function FilePage({ dirPath, onBack }: Props) {
         setError(e?.message ?? String(e));
       })
       .finally(() => setLoadingContent(false));
+  }
+
+  function handleFileClick(filePath: string) {
+    openFile(filePath);
+  }
+
+  // ── Drag & drop ────────────────────────────
+
+  function handleDragStart(e: React.DragEvent, filePath: string) {
+    setDragFile(filePath);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", filePath);
+  }
+
+  function handleDragEnd() {
+    setDragFile(null);
+  }
+
+  function handleDragOver(e: React.DragEvent) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  }
+
+  function handleDragEnter(e: React.DragEvent) {
+    e.preventDefault();
+    setDragOverMain(true);
+  }
+
+  function handleDragLeave(e: React.DragEvent) {
+    // Only reset when leaving the drop zone entirely (not entering a child)
+    if ((e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) return;
+    setDragOverMain(false);
+  }
+
+  function handleDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setDragOverMain(false);
+    setDragFile(null);
+    const filePath = e.dataTransfer.getData("text/plain");
+    if (filePath) {
+      openFile(filePath);
+    }
   }
 
   async function confirmCreate(name: string) {
@@ -103,9 +147,12 @@ export default function FilePage({ dirPath, onBack }: Props) {
           {files.map((f) => (
             <div
               key={f}
-              className={`file-sb-item${selectedFile === f ? " file-sb-item--active" : ""}`}
+              className={`file-sb-item${selectedFile === f ? " file-sb-item--active" : ""}${dragFile === f ? " file-sb-item--dragging" : ""}`}
               title={f}
+              draggable
               onClick={() => handleFileClick(f)}
+              onDragStart={(e) => handleDragStart(e, f)}
+              onDragEnd={handleDragEnd}
             >
               {basename(f)}
             </div>
@@ -114,11 +161,24 @@ export default function FilePage({ dirPath, onBack }: Props) {
       </div>
 
       {/* ── Right area ────────────────────────── */}
-      <div className="file-main">
+      <div
+        className={`file-main${dragOverMain ? " file-main--drag-over" : ""}`}
+        onDragOver={handleDragOver}
+        onDragEnter={handleDragEnter}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
         {loadingContent ? (
           <div className="file-loading">Loading…</div>
         ) : (
-          <EditArea filePath={selectedFile} content={fileContent} />
+          <EditArea
+            filePath={selectedFile}
+            content={fileContent}
+            onClose={() => {
+              setSelectedFile(null);
+              setFileContent("");
+            }}
+          />
         )}
       </div>
 

@@ -1,27 +1,42 @@
 /* Tranquility — Light Bookshelf Color System */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html,
+body,
+#root {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+}
 
 :root {
     /* Backgrounds & Surfaces */
-    --color-page-bg: #fdf6e3;          /* Warm paper background           */
-    --color-shelf-wood: #d4a373;       /* Shelf border / wood accent      */
-    --color-card-bg: #fffcf5;          /* Card / surface                  */
-    --color-card-hover: #faf3e6;       /* Card hover state                */
+    --color-page-bg: #fdf6e3; /* Warm paper background           */
+    --color-shelf-wood: #d4a373; /* Shelf border / wood accent      */
+    --color-card-bg: #fffcf5; /* Card / surface                  */
+    --color-card-hover: #faf3e6; /* Card hover state                */
 
     /* Typography */
-    --color-text-primary: #3e3232;     /* Primary text (dark brown)       */
-    --color-text-muted: #8c7a6b;       /* Muted / secondary text          */
-    --color-text-inverse: #fffcf5;     /* Text on dark backgrounds        */
+    --color-text-primary: #3e3232; /* Primary text (dark brown)       */
+    --color-text-muted: #8c7a6b; /* Muted / secondary text          */
+    --color-text-inverse: #fffcf5; /* Text on dark backgrounds        */
 
     /* Interactive / Accents */
-    --color-accent: #c17f59;           /* Primary accent (warm amber)     */
-    --color-accent-hover: #e8a87c;     /* Hover / highlight               */
-    --color-accent-light: #f5d6c0;     /* Soft accent tint                */
+    --color-accent: #c17f59; /* Primary accent (warm amber)     */
+    --color-accent-hover: #e8a87c; /* Hover / highlight               */
+    --color-accent-light: #f5d6c0; /* Soft accent tint                */
 
     /* Dividers & Borders */
-    --color-border: #e0d5c1;           /* Warm beige border               */
-    --color-divider: #ede3d3;          /* Subtle divider                  */
+    --color-border: #e0d5c1; /* Warm beige border               */
+    --color-divider: #ede3d3; /* Subtle divider                  */
 
     /* Feedback */
-    --color-error: #c85a5a;            /* Error / warning                 */
-    --color-success: #7a9e7e;          /* Success / saved                 */
+    --color-error: #c85a5a; /* Error / warning                 */
+    --color-success: #7a9e7e; /* Success / saved                 */
 }
