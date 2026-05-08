@@ -27,7 +27,6 @@ export default function EditArea({ filePath, content, onClose }: Props) {
     currentFilePathRef.current = filePath;
   }, [filePath, content]);
 
-  // const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
   const wordCount = (() => {
     const t = text.trim();
     if (!t) return 0;

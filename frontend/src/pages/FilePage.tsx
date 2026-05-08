@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { ListFiles, CreateFile, ReadFile } from "../../wailsjs/go/main/App";
 import CreateDialog from "../components/CreateDialog";
 import EditArea from "../components/EditArea";
@@ -15,152 +15,124 @@ interface OpenFile {
 }
 
 function basename(p: string): string {
-  const cleaned = p.replace(/[/\\]+$/, "");
-  const i = Math.max(cleaned.lastIndexOf("/"), cleaned.lastIndexOf("\\"));
-  return i === -1 ? cleaned : cleaned.slice(i + 1);
+  const clean = p.replace(/[/\\]+$/, "");
+  const i = Math.max(clean.lastIndexOf("/"), clean.lastIndexOf("\\"));
+  return i === -1 ? clean : clean.slice(i + 1);
 }
 
 export default function FilePage({ dirPath, onBack }: Props) {
   const [files, setFiles] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  const [empty, setEmpty] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  const [showCreate, setShowCreate] = useState(false);
   const [openFiles, setOpenFiles] = useState<OpenFile[]>([]);
   const [dragFile, setDragFile] = useState<string | null>(null);
-  const [dragOverMain, setDragOverMain] = useState(false);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [status, setStatus] = useState<"loading" | "empty" | "error" | "ok">(
+    "loading",
+  );
+  const [error, setError] = useState("");
+
   const mainRef = useRef<HTMLDivElement>(null);
 
-  function loadFiles() {
-    setLoading(true);
+  // ── File list ─────────────────────────────────────────────────────────────
+
+  const loadFiles = useCallback(() => {
+    setStatus("loading");
     setError("");
-    setEmpty(false);
     ListFiles(dirPath)
       .then((results) => {
         const list = results ?? [];
         setFiles(list);
-        if (list.length === 0) {
-          setEmpty(true);
-        }
+        setStatus(list.length === 0 ? "empty" : "ok");
       })
       .catch((e: any) => {
         setError(e?.message ?? String(e));
-      })
-      .finally(() => setLoading(false));
-  }
+        setStatus("error");
+      });
+  }, [dirPath]);
 
   useEffect(() => {
     loadFiles();
-  }, [dirPath]);
+  }, [loadFiles]);
 
-  function handleCreate() {
-    setShowCreate(true);
+  // ── Open / close helpers ──────────────────────────────────────────────────
+
+  const isOpen = (filePath: string) =>
+    openFiles.some((f) => f.filePath === filePath);
+
+  async function readAndInsert(
+    filePath: string,
+    insertFn: (prev: OpenFile[], next: OpenFile) => OpenFile[],
+  ) {
+    if (isOpen(filePath)) return;
+    try {
+      const content = (await ReadFile(filePath)) ?? "";
+      setOpenFiles((prev) => {
+        if (prev.some((f) => f.filePath === filePath)) return prev; // race guard
+        return insertFn(prev, { filePath, content });
+      });
+    } catch (e: any) {
+      setError(e?.message ?? String(e));
+    }
   }
 
-  // ── Open / close files ────────────────────
-
-  /** Click a file: if not open, replace the leftmost. If already open, do nothing. */
+  /** Click: replace leftmost pane (or fill empty area). */
   function openFile(filePath: string) {
-    if (openFiles.some((f) => f.filePath === filePath)) return;
-
-    ReadFile(filePath)
-      .then((content) => {
-        setOpenFiles((prev) => {
-          const newFile: OpenFile = { filePath, content: content ?? "" };
-          if (prev.length === 0) return [newFile];
-          const copy = [...prev];
-          copy[0] = newFile;
-          return copy;
-        });
-      })
-      .catch((e: any) => {
-        setError(e?.message ?? String(e));
-      });
+    readAndInsert(filePath, (prev, next) =>
+      prev.length === 0 ? [next] : [next, ...prev.slice(1)],
+    );
   }
 
-  /** Drop a file at a specific index. If already open, do nothing. */
+  /** Drop: insert at computed position. */
   function openFileAt(filePath: string, index: number) {
-    if (openFiles.some((f) => f.filePath === filePath)) return;
-
-    ReadFile(filePath)
-      .then((content) => {
-        setOpenFiles((prev) => {
-          const newFile: OpenFile = { filePath, content: content ?? "" };
-          const copy = [...prev];
-          copy.splice(index, 0, newFile);
-          return copy;
-        });
-      })
-      .catch((e: any) => {
-        setError(e?.message ?? String(e));
-      });
+    readAndInsert(filePath, (prev, next) => {
+      const copy = [...prev];
+      copy.splice(index, 0, next);
+      return copy;
+    });
   }
 
   function closeFile(filePath: string) {
     setOpenFiles((prev) => prev.filter((f) => f.filePath !== filePath));
   }
 
-  function handleFileClick(filePath: string) {
-    openFile(filePath);
+  // ── Drag & drop ───────────────────────────────────────────────────────────
+
+  function getDropIndex(clientX: number): number {
+    const panes = mainRef.current?.querySelectorAll<HTMLElement>(".edit-pane");
+    if (!panes?.length) return 0;
+    for (let i = 0; i < panes.length; i++) {
+      const { left, width } = panes[i].getBoundingClientRect();
+      if (clientX < left + width / 2) return i;
+    }
+    return panes.length;
   }
 
-  // ── Drag & drop ────────────────────────────
-
-  function handleDragStart(e: React.DragEvent, filePath: string) {
-    setDragFile(filePath);
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", filePath);
-  }
-
-  function handleDragEnd() {
-    setDragFile(null);
-  }
-
-  function handleDragEnter(e: React.DragEvent) {
+  function handleDragOver(e: React.DragEvent) {
     e.preventDefault();
-    setDragOverMain(true);
+    e.dataTransfer.dropEffect = "move";
+    setDragOver(true);
+    setDropIndex(getDropIndex(e.clientX));
   }
 
   function handleDragLeave(e: React.DragEvent) {
-    // Only reset when leaving the drop zone entirely (not entering a child)
-    if ((e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) return;
-    setDragOverMain(false);
+    if ((e.currentTarget as HTMLElement).contains(e.relatedTarget as Node))
+      return;
+    setDragOver(false);
     setDropIndex(null);
-  }
-
-  /** Determine insertion index from mouse X relative to EditArea wrappers. */
-  function determineDropIndex(clientX: number): number {
-    const mainEl = mainRef.current;
-    if (!mainEl) return openFiles.length;
-    const wrappers = mainEl.querySelectorAll(".file-edit-wrapper");
-    if (wrappers.length === 0) return 0;
-    for (let i = 0; i < wrappers.length; i++) {
-      const rect = wrappers[i].getBoundingClientRect();
-      const midX = rect.left + rect.width / 2;
-      if (clientX < midX) return i;
-    }
-    return wrappers.length;
-  }
-
-  function handleDragOverMain(e: React.DragEvent) {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    setDropIndex(determineDropIndex(e.clientX));
   }
 
   function handleDrop(e: React.DragEvent) {
     e.preventDefault();
-    setDragOverMain(false);
+    const filePath = e.dataTransfer.getData("text/plain");
+    const idx = getDropIndex(e.clientX);
+    setDragOver(false);
     setDragFile(null);
     setDropIndex(null);
-    const filePath = e.dataTransfer.getData("text/plain");
-    if (filePath) {
-      const idx = determineDropIndex(e.clientX);
-      openFileAt(filePath, idx);
-    }
+    if (filePath) openFileAt(filePath, idx);
   }
+
+  // ── Create dialog ─────────────────────────────────────────────────────────
 
   async function confirmCreate(name: string) {
     await CreateFile(dirPath, name);
@@ -168,19 +140,23 @@ export default function FilePage({ dirPath, onBack }: Props) {
     loadFiles();
   }
 
-  function cancelCreate() {
-    setShowCreate(false);
-  }
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  const cx = (...parts: (string | false | null | undefined)[]) =>
+    parts.filter(Boolean).join(" ");
 
   return (
     <div className="file-root">
-      {/* ── Left sidebar ──────────────────────── */}
-      <div className="file-sidebar">
+      {/* ── Sidebar ──────────────────────────────────── */}
+      <aside className="file-sidebar">
         <div className="file-sidebar-top">
           <button className="file-back-btn" onClick={onBack}>
             ← Back
           </button>
-          <button className="file-create-btn" onClick={handleCreate}>
+          <button
+            className="file-create-btn"
+            onClick={() => setShowCreate(true)}
+          >
             New
           </button>
         </div>
@@ -188,71 +164,79 @@ export default function FilePage({ dirPath, onBack }: Props) {
         <div className="file-sb-path">{basename(dirPath)}</div>
 
         <div className="file-sb-list">
-          {loading && <div className="file-loading">Loading…</div>}
-
-          {error && <div className="file-error">{error}</div>}
-
-          {empty && !loading && !error && (
-            <div className="file-empty">No .txt files here.</div>
+          {status === "loading" && <p className="file-status">Loading…</p>}
+          {status === "error" && (
+            <p className="file-status file-status--error">{error}</p>
+          )}
+          {status === "empty" && (
+            <p className="file-status">No .txt files here.</p>
           )}
 
           {files.map((f) => (
             <div
               key={f}
-              className={`file-sb-item${openFiles.some((of) => of.filePath === f) ? " file-sb-item--active" : ""}${dragFile === f ? " file-sb-item--dragging" : ""}`}
               title={f}
               draggable
-              onClick={() => handleFileClick(f)}
-              onDragStart={(e) => handleDragStart(e, f)}
-              onDragEnd={handleDragEnd}
+              className={cx(
+                "file-sb-item",
+                isOpen(f) && "file-sb-item--active",
+                dragFile === f && "file-sb-item--dragging",
+              )}
+              onClick={() => openFile(f)}
+              onDragStart={(e) => {
+                setDragFile(f);
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", f);
+              }}
+              onDragEnd={() => setDragFile(null)}
             >
               {basename(f)}
             </div>
           ))}
         </div>
-      </div>
+      </aside>
 
-      {/* ── Right area ────────────────────────── */}
-      <div
+      {/* ── Main edit area ───────────────────────────── */}
+      <main
         ref={mainRef}
-        className={`file-main${dragOverMain ? " file-main--drag-over" : ""}`}
-        onDragOver={handleDragOverMain}
-        onDragEnter={handleDragEnter}
+        className={cx("file-main", dragOver && "file-main--drag-over")}
+        onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
         {openFiles.length === 0 ? (
-          <div className="file-main-placeholder">
-            Select or drag a file from the sidebar to start editing.
-          </div>
+          <p className="file-placeholder">
+            Select or drag a file to start editing.
+          </p>
         ) : (
-          <>
-            {openFiles.map((f, i) => (
-              <div
-                key={f.filePath}
-                className={`file-edit-wrapper${dropIndex === i ? " file-edit-wrapper--drop-before" : ""}`}
-              >
-                {dropIndex === i && <div className="file-drop-indicator" />}
-                <EditArea
-                  filePath={f.filePath}
-                  content={f.content}
-                  onClose={() => closeFile(f.filePath)}
-                />
-              </div>
-            ))}
-            {dropIndex === openFiles.length && openFiles.length > 0 && (
-              <div className="file-drop-indicator file-drop-indicator--end" />
-            )}
-          </>
+          openFiles.map((f, i) => (
+            <div
+              key={f.filePath}
+              className={cx(
+                "edit-pane",
+                dropIndex === i && "edit-pane--drop-before",
+              )}
+            >
+              <EditArea
+                filePath={f.filePath}
+                content={f.content}
+                onClose={() => closeFile(f.filePath)}
+              />
+            </div>
+          ))
         )}
-      </div>
+
+        {dropIndex === openFiles.length && openFiles.length > 0 && (
+          <div className="drop-indicator drop-indicator--end" />
+        )}
+      </main>
 
       <CreateDialog
         visible={showCreate}
         title="New File"
         placeholder="File name…"
         onConfirm={confirmCreate}
-        onCancel={cancelCreate}
+        onCancel={() => setShowCreate(false)}
       />
     </div>
   );
