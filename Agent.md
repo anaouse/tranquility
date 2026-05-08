@@ -12,14 +12,18 @@ tranquility/
 ├── go.mod / go.sum         # Go dependencies
 ├── frontend/               # React + Vite + TypeScript frontend
 │   └── src/
-│       ├── main.tsx        # React entry point
+│       ├── main.tsx        # React entry point, imports root.css
 │       ├── App.tsx         # Root component — holds shared state, switches pages
 │       ├── pages/          # Page components (one per screen)
 │       │   ├── HomePage.tsx
 │       │   └── FilePage.tsx
-│       ├── styles/         # Per-page CSS files
-│       │   ├── home.css
-│       │   └── file.css
+│       ├── components/     # Shared reusable components
+│       │   ├── CreateDialog.tsx  # Reusable name-input modal dialog
+│       │   └── CreateDialog.css
+│       ├── styles/         # CSS files
+│       │   ├── root.css    # Global color theme (CSS custom properties)
+│       │   ├── home.css    # HomePage styles (bookshelf grid)
+│       │   └── file.css    # FilePage styles (sidebar layout)
 │       ├── assets/         # Static assets (images, etc.)
 │       └── wailsjs/        # Auto-generated Wails JS bindings (do not edit)
 ├── build/                  # Build output (gitignored)
@@ -37,8 +41,28 @@ tranquility/
 
 | Feature | Go method | Page |
 |---|---|---|
-| Enter a dir path, scan subdirectories | `ScanDirs(path)` | `HomePage` |
-| Click a subdirectory to see its files | `ListFiles(path)` | `FilePage` |
+| Enter a dir path, scan subdirectories sorted by mod time | `ScanDirs(path)` | `HomePage` |
+| Display subdirs as a bookshelf grid (basename only, varied colors) | — | `HomePage` |
+| Create a new subdirectory (novel) via `CreateDialog` | `CreateDir(parentPath, name)` | `HomePage` |
+| Open a subdirectory to view its .txt files | `ListFiles(path)` | `FilePage` |
+| Left sidebar lists .txt files sorted by mod time | — | `FilePage` |
+| Create a new .txt file via `CreateDialog` (auto-appends .txt) | `CreateFile(dirPath, name)` | `FilePage` |
+| Right area reserved for future editing | — | `FilePage` |
+
+## Go methods reference
+
+| Method | Signature | Description |
+|---|---|---|
+| `ScanDirs` | `(dirPath string) ([]string, error)` | Returns subdirectories, sorted by modification time (newest first) |
+| `CreateDir` | `(parentPath string, name string) error` | Creates a subdirectory; validates name, rejects duplicates |
+| `ListFiles` | `(dirPath string) ([]string, error)` | Returns .txt files, sorted by modification time (newest first) |
+| `CreateFile` | `(dirPath string, name string) error` | Creates a .txt file (auto-appends .txt); validates name, rejects duplicates |
+
+## Shared components
+
+| Component | Props | Description |
+|---|---|---|
+| `CreateDialog` | `visible`, `title`, `placeholder`, `onConfirm(name)`, `onCancel()` | Modal with name input, validation, Enter/Escape keys, click-outside-to-close. Self-contained error state. Used by both HomePage and FilePage. |
 
 ## Dev commands
 

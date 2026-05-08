@@ -1,7 +1,5 @@
-# make the FilePage like an editing page
+# make the input and confirm window become a component
 
-- lay the FilePage full screen without fixed width and height
-- left side add a side bar show all txt file in the dir sorted by time
-- left side bar top have a panel which contain existing back button and a create button and below show the txt file
-- click create button will pop up a window like creating a new novel but this window is used for creating txt file
-- no need to implement the right side editing area now, this is the task later
+- FilePage and HomePage have a create button, click the button will pop up a window to hint input name to create dir or txt
+- now extract the pop up window to a component to frontend/src/components/CreateDialog.tsx and make the corresponding  CreateDialog.css and reuse it in FilePage and HomePage make the file.css and home.css more cleaner
+-

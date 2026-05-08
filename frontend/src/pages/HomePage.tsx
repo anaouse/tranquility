@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ScanDirs, CreateDir } from "../../wailsjs/go/main/App";
+import CreateDialog from "../components/CreateDialog";
 import "../styles/home.css";
 
 interface Props {
@@ -28,8 +29,6 @@ export default function HomePage({
   onDirClick,
 }: Props) {
   const [showCreate, setShowCreate] = useState(false);
-  const [novelName, setNovelName] = useState("");
-  const [createError, setCreateError] = useState("");
 
   async function handleScan() {
     onErrorChange("");
@@ -59,34 +58,20 @@ export default function HomePage({
       onErrorChange("Please enter a path first.");
       return;
     }
-    setNovelName("");
-    setCreateError("");
     setShowCreate(true);
   }
 
-  async function confirmCreate() {
-    setCreateError("");
-    if (!novelName.trim()) {
-      setCreateError("Name cannot be empty.");
-      return;
-    }
-    try {
-      await CreateDir(dirPath.trim(), novelName.trim());
-      setShowCreate(false);
-      setNovelName("");
-      // Refresh the shelf
-      onErrorChange("");
-      const results = await ScanDirs(dirPath.trim());
-      onDirsChange(results);
-    } catch (e: any) {
-      setCreateError(e?.message ?? String(e));
-    }
+  async function confirmCreate(name: string) {
+    await CreateDir(dirPath.trim(), name);
+    setShowCreate(false);
+    // Refresh the shelf
+    onErrorChange("");
+    const results = await ScanDirs(dirPath.trim());
+    onDirsChange(results);
   }
 
   function cancelCreate() {
     setShowCreate(false);
-    setNovelName("");
-    setCreateError("");
   }
 
   return (
@@ -124,34 +109,13 @@ export default function HomePage({
         </div>
       )}
 
-      {/* ── Create Dialog ──────────────────────── */}
-      {showCreate && (
-        <div className="home-overlay" onClick={cancelCreate}>
-          <div className="home-dialog" onClick={(e) => e.stopPropagation()}>
-            <h3 className="home-dialog-title">New Novel</h3>
-            <input
-              className="home-dialog-input"
-              value={novelName}
-              onChange={(e) => setNovelName(e.target.value)}
-              placeholder="Novel name…"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === "Enter") confirmCreate();
-                if (e.key === "Escape") cancelCreate();
-              }}
-            />
-            {createError && <div className="home-dialog-error">{createError}</div>}
-            <div className="home-dialog-actions">
-              <button className="home-dialog-btn home-dialog-btn-cancel" onClick={cancelCreate}>
-                Cancel
-              </button>
-              <button className="home-dialog-btn home-dialog-btn-confirm" onClick={confirmCreate}>
-                Create
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CreateDialog
+        visible={showCreate}
+        title="New Novel"
+        placeholder="Novel name…"
+        onConfirm={confirmCreate}
+        onCancel={cancelCreate}
+      />
     </div>
   );
 }
