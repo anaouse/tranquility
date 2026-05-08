@@ -1,4 +1,5 @@
-import { ScanDirs } from "../../wailsjs/go/main/App";
+import { useState } from "react";
+import { ScanDirs, CreateDir } from "../../wailsjs/go/main/App";
 import "../styles/home.css";
 
 interface Props {
@@ -12,7 +13,6 @@ interface Props {
 }
 
 function basename(p: string): string {
-  // Extract the last segment of a path (the "book name")
   const cleaned = p.replace(/[/\\]+$/, "");
   const i = Math.max(cleaned.lastIndexOf("/"), cleaned.lastIndexOf("\\"));
   return i === -1 ? cleaned : cleaned.slice(i + 1);
@@ -27,6 +27,10 @@ export default function HomePage({
   onErrorChange,
   onDirClick,
 }: Props) {
+  const [showCreate, setShowCreate] = useState(false);
+  const [novelName, setNovelName] = useState("");
+  const [createError, setCreateError] = useState("");
+
   async function handleScan() {
     onErrorChange("");
     onDirsChange([]);
@@ -50,6 +54,41 @@ export default function HomePage({
     }
   }
 
+  async function handleCreate() {
+    if (!dirPath.trim()) {
+      onErrorChange("Please enter a path first.");
+      return;
+    }
+    setNovelName("");
+    setCreateError("");
+    setShowCreate(true);
+  }
+
+  async function confirmCreate() {
+    setCreateError("");
+    if (!novelName.trim()) {
+      setCreateError("Name cannot be empty.");
+      return;
+    }
+    try {
+      await CreateDir(dirPath.trim(), novelName.trim());
+      setShowCreate(false);
+      setNovelName("");
+      // Refresh the shelf
+      onErrorChange("");
+      const results = await ScanDirs(dirPath.trim());
+      onDirsChange(results);
+    } catch (e: any) {
+      setCreateError(e?.message ?? String(e));
+    }
+  }
+
+  function cancelCreate() {
+    setShowCreate(false);
+    setNovelName("");
+    setCreateError("");
+  }
+
   return (
     <div className="home-root">
       <div className="home-scan-area">
@@ -62,6 +101,9 @@ export default function HomePage({
         />
         <button className="home-btn" onClick={handleScan}>
           Open
+        </button>
+        <button className="home-btn home-btn-create" onClick={handleCreate}>
+          Create
         </button>
       </div>
 
@@ -79,6 +121,35 @@ export default function HomePage({
               <span className="home-book-title">{basename(d)}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* ── Create Dialog ──────────────────────── */}
+      {showCreate && (
+        <div className="home-overlay" onClick={cancelCreate}>
+          <div className="home-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3 className="home-dialog-title">New Novel</h3>
+            <input
+              className="home-dialog-input"
+              value={novelName}
+              onChange={(e) => setNovelName(e.target.value)}
+              placeholder="Novel name…"
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === "Enter") confirmCreate();
+                if (e.key === "Escape") cancelCreate();
+              }}
+            />
+            {createError && <div className="home-dialog-error">{createError}</div>}
+            <div className="home-dialog-actions">
+              <button className="home-dialog-btn home-dialog-btn-cancel" onClick={cancelCreate}>
+                Cancel
+              </button>
+              <button className="home-dialog-btn home-dialog-btn-confirm" onClick={confirmCreate}>
+                Create
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
